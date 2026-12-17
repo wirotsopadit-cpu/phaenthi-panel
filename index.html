@@ -3,11 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>แผนที่เล่าศึก — Control Panel</title>
+  <title>แผนที่เล่าศึก — Cloud Control Panel</title>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
   <style>
     :root {
       --bg: #0b0f17;
       --card: #131a26;
+      --card2: #0f1520;
       --border: #253044;
       --text: #eef2f7;
       --muted: #93a1b7;
@@ -26,7 +28,7 @@
       padding: 16px;
       line-height: 1.5;
     }
-    .container { max-width: 760px; margin: 0 auto; }
+    .container { max-width: 880px; margin: 0 auto; }
     .header {
       display: flex;
       justify-content: space-between;
@@ -61,10 +63,11 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      flex-wrap: wrap;
       gap: 8px;
     }
     label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 4px; }
-    input {
+    input, textarea {
       width: 100%;
       padding: 10px 12px;
       border-radius: 10px;
@@ -73,27 +76,72 @@
       color: var(--text);
       font-size: 0.92rem;
       margin-bottom: 10px;
+      font-family: inherit;
     }
-    input:focus { outline: none; border-color: var(--gold); }
+    input:focus, textarea:focus { outline: none; border-color: var(--gold); }
     .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    @media (max-width: 560px) { .row { grid-template-columns: 1fr; } }
+    @media (max-width: 600px) { .row { grid-template-columns: 1fr; } }
     .btn {
-      width: 100%;
       border: none;
       border-radius: 10px;
-      padding: 12px 16px;
-      font-size: 0.95rem;
+      padding: 10px 14px;
+      font-size: 0.9rem;
       font-weight: 600;
       cursor: pointer;
       transition: opacity 0.15s;
     }
-    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-full { width: 100%; padding: 12px 16px; font-size: 0.95rem; }
     .btn-primary { background: linear-gradient(135deg, var(--gold), var(--gold-dark)); color: #111; }
     .btn-secondary { background: #1e293b; color: var(--text); border: 1px solid var(--border); }
-    .btn-sm { width: auto; padding: 6px 12px; font-size: 0.8rem; }
+    .btn-green { background: #16a34a; color: #fff; }
+    .btn-sm { padding: 6px 11px; font-size: 0.8rem; }
     .status-msg { margin-top: 10px; padding: 10px 12px; border-radius: 10px; font-size: 0.86rem; display: none; }
     .status-ok { display: block; background: rgba(34,197,94,0.12); border: 1px solid rgba(34,197,94,0.4); color: #86efac; }
     .status-err { display: block; background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.4); color: #fca5a5; }
+    .progress-wrap {
+      display: none;
+      margin-top: 12px;
+      background: #0b0f17;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .progress-bar-bg {
+      width: 100%;
+      height: 10px;
+      background: #1e293b;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 8px;
+    }
+    .progress-bar-fill {
+      height: 100%;
+      width: 15%;
+      background: linear-gradient(90deg, var(--gold), var(--green));
+      transition: width 0.4s ease;
+    }
+    .ep-card {
+      background: var(--card2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .ep-info { flex: 1 1 280px; }
+    .ep-title { font-weight: 600; font-size: 0.94rem; margin-bottom: 3px; }
+    .ep-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 0.74rem; font-weight: 600; }
+    .b-success { background: rgba(34,197,94,0.18); color: #4ade80; }
+    .b-wait { background: rgba(244,193,80,0.18); color: var(--gold); }
+    .b-running { background: rgba(59,130,246,0.18); color: #60a5fa; }
+    .b-fail { background: rgba(239,68,68,0.18); color: #f87171; }
+    .muted { color: var(--muted); font-size: 0.8rem; }
     .run-item {
       display: flex;
       justify-content: space-between;
@@ -104,11 +152,26 @@
       font-size: 0.88rem;
     }
     .run-item:last-child { border-bottom: none; }
-    .badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; }
-    .b-success { background: rgba(34,197,94,0.18); color: #4ade80; }
-    .b-running { background: rgba(59,130,246,0.18); color: #60a5fa; }
-    .b-fail { background: rgba(239,68,68,0.18); color: #f87171; }
-    .muted { color: var(--muted); font-size: 0.8rem; }
+    .modal-bg {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.72);
+      z-index: 50;
+      padding: 16px;
+      overflow-y: auto;
+    }
+    .modal {
+      max-width: 600px;
+      margin: 24px auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+    }
+    .char-count { font-size: 0.8rem; font-weight: 600; float: right; }
+    .char-ok { color: var(--green); }
+    .char-over { color: var(--red); }
   </style>
 </head>
 <body>
@@ -116,7 +179,7 @@
     <div class="header">
       <div class="brand">
         <h1>🗺️ แผนที่เล่าศึก — Cloud Control</h1>
-        <p>สั่งอัปโหลด YouTube อัตโนมัติจาก Google Drive ผ่านมือถือ</p>
+        <p>จัดการคิว Google Drive · แก้ Title/เวลา · สั่งอัปโหลด YouTube ผ่านมือถือ</p>
       </div>
       <div class="links">
         <a class="pill-link" href="https://studio.youtube.com/channel/UCicXGl99RrsdSoqTlGNwwGQ/content" target="_blank">YouTube Studio</a>
@@ -127,54 +190,108 @@
 
     <div class="card">
       <h2>
-        <span>🚀 สั่งอัปโหลดขึ้น YouTube</span>
-        <span class="muted">รันอัตโนมัติทุกวัน 17:30 น.</span>
+        <span>📂 คิวทั้งหมดใน Google Drive (EP13–EP27+)</span>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-primary btn-sm" onclick="connectDrive()">🔐 เชื่อมต่อ Google Drive</button>
+          <button class="btn btn-secondary btn-sm" id="refreshDriveBtn" onclick="loadDriveQueue()" disabled>🔄 โหลดคิว</button>
+        </div>
       </h2>
-      <div class="row">
-        <div>
-          <label for="targetEp">ระบุตอนเฉพาะ (ไม่บังคับ — เว้นว่าง = อัปคิวถัดไป)</label>
-          <input id="targetEp" placeholder="เช่น EP26 หรือ EP27" />
-        </div>
-        <div>
-          <label for="publishAt">วัน-เวลาเผยแพร่ (ไม่บังคับ — เว้นว่าง = 19:00 น. ตามแผน)</label>
-          <input id="publishAt" placeholder="เช่น 2027-01-05T19:00:00+07:00" />
-        </div>
+      <div id="driveStatus" class="status-msg"></div>
+      <div id="driveQueue" class="muted">กดปุ่ม "🔐 เชื่อมต่อ Google Drive" เพื่อดูสถานะคิวทั้งหมดและแก้ไข metadata.json</div>
+    </div>
+
+    <div id="progressBox" class="progress-wrap">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <strong id="progressLabel">กำลังส่งคำสั่ง...</strong>
+        <span id="progressPct" class="muted">15%</span>
       </div>
-      <button id="runBtn" class="btn btn-primary" onclick="triggerUpload()">🚀 สั่งอัปโหลดขึ้น YouTube ทันที</button>
+      <div class="progress-bar-bg"><div id="progressFill" class="progress-bar-fill"></div></div>
+    </div>
+
+    <div class="card">
+      <h2>
+        <span>🚀 สั่งอัปโหลดคิวถัดไป</span>
+        <span class="muted">อัตโนมัติทุกวัน 17:30 น.</span>
+      </h2>
+      <button id="runNextBtn" class="btn btn-primary btn-full" onclick="triggerUpload('', '')">🚀 อัปโหลดคิวถัดไปขึ้น YouTube ทันที</button>
       <div id="actionStatus" class="status-msg"></div>
     </div>
 
     <div class="card">
       <h2>
-        <span>📋 ประวัติการทำงานล่าสุด</span>
+        <span>📋 ประวัติการอัปโหลดล่าสุด (GitHub Actions)</span>
         <button class="btn btn-secondary btn-sm" onclick="loadRuns()">🔄 รีเฟรช</button>
       </h2>
-      <div id="runsList" class="muted">กรุณาใส่ GitHub Token ด้านล่างเพื่อดูสถานะ</div>
+      <div id="runsList" class="muted">ใส่ GitHub Token ด้านล่างเพื่อดูสถานะ</div>
     </div>
 
     <div class="card">
-      <h2><span>🔑 ตั้งค่าการเชื่อมต่อ (เก็บเฉพาะในเครื่องนี้)</span></h2>
-      <label for="ghOwner">GitHub Owner / Repo</label>
+      <h2><span>🔑 ตั้งค่า Token (บันทึกเฉพาะในเบราว์เซอร์เครื่องนี้)</span></h2>
       <div class="row">
-        <input id="ghOwner" value="wirotsopadit-cpu" />
-        <input id="ghRepo" value="phaenthi-youtube-uploader" />
+        <div>
+          <label for="ghOwner">GitHub Owner</label>
+          <input id="ghOwner" value="wirotsopadit-cpu" />
+        </div>
+        <div>
+          <label for="ghRepo">GitHub Repo (Private)</label>
+          <input id="ghRepo" value="phaenthi-youtube-uploader" />
+        </div>
       </div>
       <label for="ghToken">GitHub Fine-grained Token (สิทธิ์ Actions: Read and write)</label>
       <input id="ghToken" type="password" placeholder="github_pat_..." />
-      <button class="btn btn-secondary" onclick="saveConfig()">💾 บันทึกการตั้งค่าในเบราว์เซอร์</button>
+      <label for="googleClientId">Google OAuth Client ID (สำหรับอ่าน/แก้ Drive)</label>
+      <input id="googleClientId" value="23672886446-g4g441gd4bvnr54ctckj4quclqte4lp3.apps.googleusercontent.com" />
+      <button class="btn btn-secondary btn-full" onclick="saveConfig()">💾 บันทึกการตั้งค่า</button>
       <div id="cfgStatus" class="status-msg"></div>
+    </div>
+  </div>
+
+  <div id="editModalBg" class="modal-bg">
+    <div class="modal">
+      <h2 style="margin-top:0">
+        <span id="editModalTitle">✏️ แก้ไข Metadata</span>
+        <button class="btn btn-secondary btn-sm" onclick="closeModal()">✕ ปิด</button>
+      </h2>
+      <label>
+        ชื่อคลิป (Title)
+        <span id="titleCounter" class="char-count char-ok">0 / 55</span>
+      </label>
+      <input id="editTitle" oninput="updateCounter()" />
+      <label>คำอธิบาย (Description)</label>
+      <textarea id="editDesc" rows="6"></textarea>
+      <label>วัน-เวลาเผยแพร่ (publishAt — เว้นว่างได้)</label>
+      <input id="editPublishAt" placeholder="เช่น 2027-01-09T19:00:00+07:00" />
+      <div style="display:flex;gap:10px;margin-top:6px">
+        <button id="saveMetaBtn" class="btn btn-primary" style="flex:1" onclick="saveMetadata()">💾 บันทึกลง Google Drive</button>
+        <button class="btn btn-secondary" onclick="closeModal()">ยกเลิก</button>
+      </div>
+      <div id="modalStatus" class="status-msg"></div>
     </div>
   </div>
 
   <script>
     const WF_FILE = "upload.yml";
+    const DRIVE_ROOT = "1iSJepyaREI4Dq7dmcTl80c4BFHnagyse";
+    const SCHEDULE_MAP = {
+      EP13: "2026-12-24T19:00:00+07:00", EP26: "2026-12-26T19:00:00+07:00",
+      EP15: "2026-12-29T19:00:00+07:00", EP21: "2026-12-31T19:00:00+07:00",
+      EP16: "2027-01-02T19:00:00+07:00", EP17: "2027-01-05T19:00:00+07:00",
+      EP19: "2027-01-07T19:00:00+07:00", EP18: "2027-01-09T19:00:00+07:00",
+      EP23: "2027-01-12T19:00:00+07:00", EP25: "2027-01-14T19:00:00+07:00",
+      EP20: "2027-01-16T19:00:00+07:00", EP14: "2027-01-21T19:00:00+07:00",
+      EP22: "2027-01-30T19:00:00+07:00", EP24: "2027-02-06T19:00:00+07:00"
+    };
+
+    let driveToken = "";
     let pollTimer = null;
+    let currentEdit = null;
 
     function getCfg() {
       return {
         owner: localStorage.getItem("pl_owner") || "wirotsopadit-cpu",
         repo: localStorage.getItem("pl_repo") || "phaenthi-youtube-uploader",
-        token: localStorage.getItem("pl_token") || ""
+        token: localStorage.getItem("pl_token") || "",
+        clientId: localStorage.getItem("pl_client_id") || "23672886446-g4g441gd4bvnr54ctckj4quclqte4lp3.apps.googleusercontent.com"
       };
     }
 
@@ -183,20 +300,164 @@
       document.getElementById("ghOwner").value = cfg.owner;
       document.getElementById("ghRepo").value = cfg.repo;
       document.getElementById("ghToken").value = cfg.token;
+      document.getElementById("googleClientId").value = cfg.clientId;
       if (cfg.token) loadRuns();
     }
 
     function saveConfig() {
-      const owner = document.getElementById("ghOwner").value.trim();
-      const repo = document.getElementById("ghRepo").value.trim();
-      const token = document.getElementById("ghToken").value.trim();
-      localStorage.setItem("pl_owner", owner);
-      localStorage.setItem("pl_repo", repo);
-      localStorage.setItem("pl_token", token);
+      localStorage.setItem("pl_owner", document.getElementById("ghOwner").value.trim());
+      localStorage.setItem("pl_repo", document.getElementById("ghRepo").value.trim());
+      localStorage.setItem("pl_token", document.getElementById("ghToken").value.trim());
+      localStorage.setItem("pl_client_id", document.getElementById("googleClientId").value.trim());
       const el = document.getElementById("cfgStatus");
       el.className = "status-msg status-ok";
       el.textContent = "บันทึกการตั้งค่าเรียบร้อยแล้ว!";
-      if (token) loadRuns();
+      if (getCfg().token) loadRuns();
+    }
+
+    function connectDrive() {
+      const { clientId } = getCfg();
+      if (!window.google || !google.accounts || !google.accounts.oauth2) {
+        showDriveErr("กำลังโหลด Google Login SDK กรุณาลองกดอีกครั้งครับ");
+        return;
+      }
+      const client = google.accounts.oauth2.initTokenClient({
+        client_id: clientId,
+        scope: "https://www.googleapis.com/auth/drive",
+        callback: (resp) => {
+          if (resp.error) {
+            showDriveErr("Google Login Error: " + resp.error);
+            return;
+          }
+          driveToken = resp.access_token;
+          document.getElementById("refreshDriveBtn").disabled = false;
+          document.getElementById("driveStatus").className = "status-msg status-ok";
+          document.getElementById("driveStatus").textContent = "✅ เชื่อมต่อ Google Drive สำเร็จ! กำลังโหลดคิว...";
+          loadDriveQueue();
+        }
+      });
+      client.requestAccessToken();
+    }
+
+    function showDriveErr(msg) {
+      const el = document.getElementById("driveStatus");
+      el.className = "status-msg status-err";
+      el.textContent = "❌ " + msg;
+    }
+
+    async function driveFetch(url, opts = {}) {
+      const res = await fetch(url, {
+        ...opts,
+        headers: { Authorization: `Bearer ${driveToken}`, ...(opts.headers || {}) }
+      });
+      if (!res.ok) throw new Error(`Drive API ${res.status}: ${await res.text()}`);
+      return res;
+    }
+
+    async function loadDriveQueue() {
+      const box = document.getElementById("driveQueue");
+      box.innerHTML = '<div class="muted">⏳ กำลังสแกนโฟลเดอร์ EP13–EP27+ ใน Google Drive...</div>';
+      try {
+        const q = encodeURIComponent(`'${DRIVE_ROOT}' in parents and mimeType='application/vnd.google-apps.folder' and name contains 'EP' and trashed=false`);
+        const res = await (await driveFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)&pageSize=100`)).json();
+        const folders = (res.files || []).filter(f => {
+          const m = f.name.match(/EP(\d+)/i);
+          return m && parseInt(m[1], 10) >= 13;
+        }).sort((a, b) => parseInt(a.name.match(/EP(\d+)/i)[1], 10) - parseInt(b.name.match(/EP(\d+)/i)[1], 10));
+
+        const cards = [];
+        for (const folder of folders) {
+          const fq = encodeURIComponent(`'${folder.id}' in parents and trashed=false`);
+          const fres = await (await driveFetch(`https://www.googleapis.com/drive/v3/files?q=${fq}&fields=files(id,name)&pageSize=50`)).json();
+          const files = fres.files || [];
+          const epKey = folder.name.match(/EP\d+/i)[0].toUpperCase();
+          const uploadedFile = files.find(f => f.name === "uploaded_youtube.txt");
+          const mp4 = files.find(f => f.name.toLowerCase().endsWith(".mp4"));
+          const metaFile = files.find(f => f.name.toLowerCase() === "metadata.json");
+
+          let statusBadge = '<span class="badge b-wait">⏳ รออัปโหลด</span>';
+          let subInfo = `กำหนดแผน: ${SCHEDULE_MAP[epKey] || "อังคาร/พฤหัส/เสาร์ 19:00 น."}`;
+          if (uploadedFile) {
+            statusBadge = '<span class="badge b-success">✅ อัปโหลดแล้ว</span>';
+          } else if (!mp4) {
+            statusBadge = '<span class="badge b-fail">⚠️ ขาดไฟล์ .mp4</span>';
+          }
+
+          cards.push(`
+            <div class="ep-card">
+              <div class="ep-info">
+                <div class="ep-title">${folder.name} ${statusBadge}</div>
+                <div class="muted">${mp4 ? mp4.name : "ไม่มีไฟล์วิดีโอ"} · ${subInfo}</div>
+              </div>
+              <div class="ep-actions">
+                ${metaFile ? `<button class="btn btn-secondary btn-sm" onclick="openEditor('${epKey}','${metaFile.id}')">✏️ แก้ไข</button>` : ""}
+                ${mp4 && !uploadedFile ? `<button class="btn btn-green btn-sm" onclick="triggerUpload('${epKey}','')">🚀 อัปโหลดทันที</button>` : ""}
+              </div>
+            </div>
+          `);
+        }
+        box.innerHTML = cards.join("") || '<div class="muted">ไม่พบโฟลเดอร์ EP13+</div>';
+        document.getElementById("driveStatus").className = "status-msg";
+      } catch (e) {
+        showDriveErr(e.message);
+      }
+    }
+
+    async function openEditor(epKey, metaFileId) {
+      currentEdit = { epKey, metaFileId, raw: {} };
+      document.getElementById("editModalTitle").textContent = `✏️ แก้ไข ${epKey} (metadata.json)`;
+      document.getElementById("modalStatus").className = "status-msg";
+      document.getElementById("editModalBg").style.display = "block";
+      try {
+        const meta = await (await driveFetch(`https://www.googleapis.com/drive/v3/files/${metaFileId}?alt=media`)).json();
+        currentEdit.raw = meta;
+        document.getElementById("editTitle").value = meta.title || "";
+        document.getElementById("editDesc").value = meta.description || "";
+        document.getElementById("editPublishAt").value = meta.publishAt || SCHEDULE_MAP[epKey] || "";
+        updateCounter();
+      } catch (e) {
+        const st = document.getElementById("modalStatus");
+        st.className = "status-msg status-err";
+        st.textContent = "❌ โหลดไม่สำเร็จ: " + e.message;
+      }
+    }
+
+    function updateCounter() {
+      const len = document.getElementById("editTitle").value.length;
+      const el = document.getElementById("titleCounter");
+      el.textContent = `${len} / 55`;
+      el.className = `char-count ${len <= 55 ? "char-ok" : "char-over"}`;
+    }
+
+    function closeModal() { document.getElementById("editModalBg").style.display = "none"; }
+
+    async function saveMetadata() {
+      if (!currentEdit) return;
+      const btn = document.getElementById("saveMetaBtn");
+      const st = document.getElementById("modalStatus");
+      btn.disabled = true;
+      try {
+        const updated = {
+          ...currentEdit.raw,
+          title: document.getElementById("editTitle").value.trim(),
+          description: document.getElementById("editDesc").value,
+        };
+        const pub = document.getElementById("editPublishAt").value.trim();
+        if (pub) updated.publishAt = pub; else delete updated.publishAt;
+
+        await driveFetch(`https://www.googleapis.com/upload/drive/v3/files/${currentEdit.metaFileId}?uploadType=media`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json; charset=UTF-8" },
+          body: JSON.stringify(updated, null, 2)
+        });
+        st.className = "status-msg status-ok";
+        st.textContent = "✅ บันทึกลง metadata.json บน Google Drive เรียบร้อยแล้ว!";
+      } catch (e) {
+        st.className = "status-msg status-err";
+        st.textContent = "❌ บันทึกไม่สำเร็จ: " + e.message;
+      } finally {
+        btn.disabled = false;
+      }
     }
 
     async function ghFetch(path, opts = {}) {
@@ -211,20 +472,24 @@
           ...(opts.headers || {})
         }
       });
-      if (!res.ok) {
-        const txt = await res.text();
-        throw new Error(`GitHub API ${res.status}: ${txt}`);
-      }
+      if (!res.ok) throw new Error(`GitHub API ${res.status}: ${await res.text()}`);
       return res.status === 204 ? null : res.json();
     }
 
-    async function triggerUpload() {
-      const btn = document.getElementById("runBtn");
+    function setProgress(show, label, pct) {
+      const box = document.getElementById("progressBox");
+      box.style.display = show ? "block" : "none";
+      if (show) {
+        document.getElementById("progressLabel").textContent = label;
+        document.getElementById("progressPct").textContent = pct + "%";
+        document.getElementById("progressFill").style.width = pct + "%";
+      }
+    }
+
+    async function triggerUpload(targetEp, publishAt) {
       const st = document.getElementById("actionStatus");
-      const targetEp = document.getElementById("targetEp").value.trim();
-      const publishAt = document.getElementById("publishAt").value.trim();
-      btn.disabled = true;
       st.className = "status-msg";
+      setProgress(true, `กำลังส่งคำสั่งอัปโหลด ${targetEp || "คิวถัดไป"}...`, 20);
       try {
         const inputs = {};
         if (targetEp) inputs.target_ep = targetEp;
@@ -234,13 +499,13 @@
           body: JSON.stringify({ ref: "main", inputs })
         });
         st.className = "status-msg status-ok";
-        st.textContent = "✅ ส่งคำสั่งอัปโหลดไปยัง GitHub Actions แล้ว! กำลังอัปเดตสถานะ...";
+        st.textContent = `✅ สั่งอัปโหลด ${targetEp || "คิวถัดไป"} แล้ว! กำลังติดตามสถานะ...`;
+        setProgress(true, "รอ GitHub Actions เริ่มทำงาน...", 40);
         setTimeout(loadRuns, 3000);
       } catch (e) {
+        setProgress(false);
         st.className = "status-msg status-err";
         st.textContent = "❌ " + e.message;
-      } finally {
-        btn.disabled = false;
       }
     }
 
@@ -253,6 +518,14 @@
           box.innerHTML = '<div class="muted">ยังไม่มีประวัติการรัน</div>';
           return;
         }
+        const latest = runs[0];
+        if (latest.status === "queued") setProgress(true, `คิว #${latest.run_number} กำลังรอเริ่ม...`, 50);
+        else if (latest.status === "in_progress") setProgress(true, `คิว #${latest.run_number} กำลังอัปโหลดขึ้น YouTube...`, 78);
+        else if (document.getElementById("progressBox").style.display === "block") {
+          setProgress(true, `คิว #${latest.run_number} เสร็จสิ้น (${latest.conclusion})`, 100);
+          if (driveToken) loadDriveQueue();
+        }
+
         let hasActive = false;
         box.innerHTML = runs.map(r => {
           const isRunning = r.status !== "completed";
@@ -274,7 +547,7 @@
           `;
         }).join("");
         clearTimeout(pollTimer);
-        if (hasActive) pollTimer = setTimeout(loadRuns, 8000);
+        if (hasActive) pollTimer = setTimeout(loadRuns, 6000);
       } catch (e) {
         box.innerHTML = `<div class="status-msg status-err">${e.message}</div>`;
       }
