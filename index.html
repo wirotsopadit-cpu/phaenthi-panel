@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>แผนที่เล่าศึก — Control Panel</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --card: #131a26;
+      --border: #253044;
+      --text: #eef2f7;
+      --muted: #93a1b7;
+      --gold: #f4c150;
+      --gold-dark: #d49b27;
+      --green: #22c55e;
+      --red: #ef4444;
+      --blue: #3b82f6;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Thai", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+      line-height: 1.5;
+    }
+    .container { max-width: 760px; margin: 0 auto; }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .brand h1 { margin: 0; font-size: 1.35rem; color: var(--gold); }
+    .brand p { margin: 2px 0 0; font-size: 0.85rem; color: var(--muted); }
+    .links { display: flex; gap: 8px; flex-wrap: wrap; }
+    .pill-link {
+      text-decoration: none;
+      color: var(--text);
+      background: var(--card);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+    }
+    .pill-link:hover { border-color: var(--gold); color: var(--gold); }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .card h2 {
+      margin: 0 0 12px;
+      font-size: 1.05rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 4px; }
+    input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #0b0f17;
+      color: var(--text);
+      font-size: 0.92rem;
+      margin-bottom: 10px;
+    }
+    input:focus { outline: none; border-color: var(--gold); }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 560px) { .row { grid-template-columns: 1fr; } }
+    .btn {
+      width: 100%;
+      border: none;
+      border-radius: 10px;
+      padding: 12px 16px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary { background: linear-gradient(135deg, var(--gold), var(--gold-dark)); color: #111; }
+    .btn-secondary { background: #1e293b; color: var(--text); border: 1px solid var(--border); }
+    .btn-sm { width: auto; padding: 6px 12px; font-size: 0.8rem; }
+    .status-msg { margin-top: 10px; padding: 10px 12px; border-radius: 10px; font-size: 0.86rem; display: none; }
+    .status-ok { display: block; background: rgba(34,197,94,0.12); border: 1px solid rgba(34,197,94,0.4); color: #86efac; }
+    .status-err { display: block; background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.4); color: #fca5a5; }
+    .run-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.88rem;
+    }
+    .run-item:last-child { border-bottom: none; }
+    .badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; }
+    .b-success { background: rgba(34,197,94,0.18); color: #4ade80; }
+    .b-running { background: rgba(59,130,246,0.18); color: #60a5fa; }
+    .b-fail { background: rgba(239,68,68,0.18); color: #f87171; }
+    .muted { color: var(--muted); font-size: 0.8rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="brand">
+        <h1>🗺️ แผนที่เล่าศึก — Cloud Control</h1>
+        <p>สั่งอัปโหลด YouTube อัตโนมัติจาก Google Drive ผ่านมือถือ</p>
+      </div>
+      <div class="links">
+        <a class="pill-link" href="https://studio.youtube.com/channel/UCicXGl99RrsdSoqTlGNwwGQ/content" target="_blank">YouTube Studio</a>
+        <a class="pill-link" href="https://drive.google.com/drive/folders/1iSJepyaREI4Dq7dmcTl80c4BFHnagyse" target="_blank">Google Drive</a>
+        <a class="pill-link" href="https://github.com/wirotsopadit-cpu/phaenthi-youtube-uploader/actions" target="_blank">Actions</a>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>
+        <span>🚀 สั่งอัปโหลดขึ้น YouTube</span>
+        <span class="muted">รันอัตโนมัติทุกวัน 17:30 น.</span>
+      </h2>
+      <div class="row">
+        <div>
+          <label for="targetEp">ระบุตอนเฉพาะ (ไม่บังคับ — เว้นว่าง = อัปคิวถัดไป)</label>
+          <input id="targetEp" placeholder="เช่น EP26 หรือ EP27" />
+        </div>
+        <div>
+          <label for="publishAt">วัน-เวลาเผยแพร่ (ไม่บังคับ — เว้นว่าง = 19:00 น. ตามแผน)</label>
+          <input id="publishAt" placeholder="เช่น 2027-01-05T19:00:00+07:00" />
+        </div>
+      </div>
+      <button id="runBtn" class="btn btn-primary" onclick="triggerUpload()">🚀 สั่งอัปโหลดขึ้น YouTube ทันที</button>
+      <div id="actionStatus" class="status-msg"></div>
+    </div>
+
+    <div class="card">
+      <h2>
+        <span>📋 ประวัติการทำงานล่าสุด</span>
+        <button class="btn btn-secondary btn-sm" onclick="loadRuns()">🔄 รีเฟรช</button>
+      </h2>
+      <div id="runsList" class="muted">กรุณาใส่ GitHub Token ด้านล่างเพื่อดูสถานะ</div>
+    </div>
+
+    <div class="card">
+      <h2><span>🔑 ตั้งค่าการเชื่อมต่อ (เก็บเฉพาะในเครื่องนี้)</span></h2>
+      <label for="ghOwner">GitHub Owner / Repo</label>
+      <div class="row">
+        <input id="ghOwner" value="wirotsopadit-cpu" />
+        <input id="ghRepo" value="phaenthi-youtube-uploader" />
+      </div>
+      <label for="ghToken">GitHub Fine-grained Token (สิทธิ์ Actions: Read and write)</label>
+      <input id="ghToken" type="password" placeholder="github_pat_..." />
+      <button class="btn btn-secondary" onclick="saveConfig()">💾 บันทึกการตั้งค่าในเบราว์เซอร์</button>
+      <div id="cfgStatus" class="status-msg"></div>
+    </div>
+  </div>
+
+  <script>
+    const WF_FILE = "upload.yml";
+    let pollTimer = null;
+
+    function getCfg() {
+      return {
+        owner: localStorage.getItem("pl_owner") || "wirotsopadit-cpu",
+        repo: localStorage.getItem("pl_repo") || "phaenthi-youtube-uploader",
+        token: localStorage.getItem("pl_token") || ""
+      };
+    }
+
+    function init() {
+      const cfg = getCfg();
+      document.getElementById("ghOwner").value = cfg.owner;
+      document.getElementById("ghRepo").value = cfg.repo;
+      document.getElementById("ghToken").value = cfg.token;
+      if (cfg.token) loadRuns();
+    }
+
+    function saveConfig() {
+      const owner = document.getElementById("ghOwner").value.trim();
+      const repo = document.getElementById("ghRepo").value.trim();
+      const token = document.getElementById("ghToken").value.trim();
+      localStorage.setItem("pl_owner", owner);
+      localStorage.setItem("pl_repo", repo);
+      localStorage.setItem("pl_token", token);
+      const el = document.getElementById("cfgStatus");
+      el.className = "status-msg status-ok";
+      el.textContent = "บันทึกการตั้งค่าเรียบร้อยแล้ว!";
+      if (token) loadRuns();
+    }
+
+    async function ghFetch(path, opts = {}) {
+      const { owner, repo, token } = getCfg();
+      if (!token) throw new Error("กรุณาใส่ GitHub Token ในช่องตั้งค่าด้านล่างก่อนครับ");
+      const res = await fetch(`https://api.github.com/repos/${owner}/${repo}${path}`, {
+        ...opts,
+        headers: {
+          "Accept": "application/vnd.github+json",
+          "Authorization": `Bearer ${token}`,
+          "X-GitHub-Api-Version": "2022-11-28",
+          ...(opts.headers || {})
+        }
+      });
+      if (!res.ok) {
+        const txt = await res.text();
+        throw new Error(`GitHub API ${res.status}: ${txt}`);
+      }
+      return res.status === 204 ? null : res.json();
+    }
+
+    async function triggerUpload() {
+      const btn = document.getElementById("runBtn");
+      const st = document.getElementById("actionStatus");
+      const targetEp = document.getElementById("targetEp").value.trim();
+      const publishAt = document.getElementById("publishAt").value.trim();
+      btn.disabled = true;
+      st.className = "status-msg";
+      try {
+        const inputs = {};
+        if (targetEp) inputs.target_ep = targetEp;
+        if (publishAt) inputs.custom_publish_at = publishAt;
+        await ghFetch(`/actions/workflows/${WF_FILE}/dispatches`, {
+          method: "POST",
+          body: JSON.stringify({ ref: "main", inputs })
+        });
+        st.className = "status-msg status-ok";
+        st.textContent = "✅ ส่งคำสั่งอัปโหลดไปยัง GitHub Actions แล้ว! กำลังอัปเดตสถานะ...";
+        setTimeout(loadRuns, 3000);
+      } catch (e) {
+        st.className = "status-msg status-err";
+        st.textContent = "❌ " + e.message;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function loadRuns() {
+      const box = document.getElementById("runsList");
+      try {
+        const data = await ghFetch(`/actions/workflows/${WF_FILE}/runs?per_page=8`);
+        const runs = data.workflow_runs || [];
+        if (!runs.length) {
+          box.innerHTML = '<div class="muted">ยังไม่มีประวัติการรัน</div>';
+          return;
+        }
+        let hasActive = false;
+        box.innerHTML = runs.map(r => {
+          const isRunning = r.status !== "completed";
+          if (isRunning) hasActive = true;
+          const badgeClass = isRunning ? "b-running" : (r.conclusion === "success" ? "b-success" : "b-fail");
+          const label = isRunning ? "กำลังทำงาน..." : (r.conclusion === "success" ? "สำเร็จ" : r.conclusion);
+          const timeStr = new Date(r.created_at).toLocaleString("th-TH");
+          return `
+            <div class="run-item">
+              <div>
+                <div><strong>#${r.run_number}</strong> · ${r.event === "schedule" ? "อัตโนมัติ 17:30" : "สั่งรันเอง"}</div>
+                <div class="muted">${timeStr}</div>
+              </div>
+              <div style="text-align:right">
+                <span class="badge ${badgeClass}">${label}</span><br/>
+                <a class="muted" href="${r.html_url}" target="_blank" style="color:var(--gold)">ดู Log ↗</a>
+              </div>
+            </div>
+          `;
+        }).join("");
+        clearTimeout(pollTimer);
+        if (hasActive) pollTimer = setTimeout(loadRuns, 8000);
+      } catch (e) {
+        box.innerHTML = `<div class="status-msg status-err">${e.message}</div>`;
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>
