@@ -284,14 +284,65 @@
     function openSettings() { document.getElementById("settingsModalBg").style.display = "block"; }
     function closeSettings() { document.getElementById("settingsModalBg").style.display = "none"; }
 
-    function saveConfig() {
-      localStorage.setItem("pl_owner", document.getElementById("ghOwner").value.trim());
-      localStorage.setItem("pl_repo", document.getElementById("ghRepo").value.trim());
-      localStorage.setItem("pl_token", document.getElementById("ghToken").value.trim());
+    async function loadCloudConfig() {
+      if (!driveToken) return;
+      try {
+        const q = encodeURIComponent(`'${DRIVE_ROOT}' in parents and name='phaenthi_panel_config.json' and trashed=false`);
+        const res = await (await driveFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id)&pageSize=5`)).json();
+        const files = res.files || [];
+        if (!files.length) return;
+        const cfg = await (await driveFetch(`https://www.googleapis.com/drive/v3/files/${files[0].id}?alt=media`)).json();
+        if (cfg.owner) { localStorage.setItem("pl_owner", cfg.owner); document.getElementById("ghOwner").value = cfg.owner; }
+        if (cfg.repo) { localStorage.setItem("pl_repo", cfg.repo); document.getElementById("ghRepo").value = cfg.repo; }
+        if (cfg.token) { localStorage.setItem("pl_token", cfg.token); document.getElementById("ghToken").value = cfg.token; }
+        if (cfg.token) loadRuns();
+      } catch (_) {}
+    }
+
+    async function saveCloudConfig(owner, repo, token) {
+      if (!driveToken) return false;
+      const q = encodeURIComponent(`'${DRIVE_ROOT}' in parents and name='phaenthi_panel_config.json' and trashed=false`);
+      const res = await (await driveFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id)&pageSize=5`)).json();
+      const files = res.files || [];
+      const payload = JSON.stringify({ owner, repo, token }, null, 2);
+      if (files.length) {
+        await driveFetch(`https://www.googleapis.com/upload/drive/v3/files/${files[0].id}?uploadType=media`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json; charset=UTF-8" },
+          body: payload
+        });
+      } else {
+        const meta = { name: "phaenthi_panel_config.json", parents: [DRIVE_ROOT], mimeType: "application/json" };
+        const boundary = "-------phaenthi314159";
+        const body = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${boundary}\r\nContent-Type: application/json\r\n\r\n${payload}\r\n--${boundary}--`;
+        await driveFetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart", {
+          method: "POST",
+          headers: { "Content-Type": `multipart/related; boundary=${boundary}` },
+          body
+        });
+      }
+      return true;
+    }
+
+    async function saveConfig() {
+      const owner = document.getElementById("ghOwner").value.trim();
+      const repo = document.getElementById("ghRepo").value.trim();
+      const token = document.getElementById("ghToken").value.trim();
+      localStorage.setItem("pl_owner", owner);
+      localStorage.setItem("pl_repo", repo);
+      localStorage.setItem("pl_token", token);
       localStorage.setItem("pl_client_id", document.getElementById("googleClientId").value.trim());
       const el = document.getElementById("cfgStatus");
-      el.className = "status-msg status-ok";
-      el.textContent = "✅ บันทึกการตั้งค่าเรียบร้อย!";
+      try {
+        const synced = await saveCloudConfig(owner, repo, token);
+        el.className = "status-msg status-ok";
+        el.textContent = synced
+          ? "✅ บันทึกและซิงก์เข้า Google Drive ส่วนตัวแล้ว (เปิดเครื่องอื่นไม่ต้องกรอกซ้ำ!)"
+          : "✅ บันทึกในเบราว์เซอร์แล้ว (ล็อกอิน Google ก่อนเพื่อซิงก์ข้ามเครื่อง)";
+      } catch (e) {
+        el.className = "status-msg status-ok";
+        el.textContent = "✅ บันทึกในเบราว์เซอร์แล้ว (ซิงก์ Drive ไม่สำเร็จ: " + e.message + ")";
+      }
       if (getCfg().token) loadRuns();
     }
 
@@ -308,6 +359,7 @@
           if (resp.error) { showMsg("Google Login Error: " + resp.error, false); return; }
           driveToken = resp.access_token;
           await loadUserProfile();
+          await loadCloudConfig();
           loadDriveQueue();
         }
       });
