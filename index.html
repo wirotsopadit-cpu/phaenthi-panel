@@ -159,6 +159,8 @@
         <button id="tabPending" class="tab-btn active" onclick="switchTab('pending')">⏳ รอคิวอัปโหลด <span id="cntPending" class="tab-count">0</span></button>
         <button id="tabDone" class="tab-btn" onclick="switchTab('done')">✅ สำเร็จครบทั้ง 2 ช่อง <span id="cntDone" class="tab-count">0</span></button>
         <button id="tabComments" class="tab-btn" onclick="switchTab('comments')">💬 คอมเมนต์ <span id="cntComments" class="tab-count">0</span></button>
+                <button id="tabAnalytics" class="tab-btn" onclick="switchTab('analytics')">📊 วิเคราะห์เพจ 360°</button>
+
         <button id="tabRuns" class="tab-btn" onclick="switchTab('runs')">📋 ประวัติ Actions</button>
       </div>
       <button class="btn btn-secondary btn-sm" onclick="refreshCurrentTab()">🔄 รีเฟรชข้อมูล</button>
@@ -167,6 +169,8 @@
     <div id="viewPending"></div>
     <div id="viewDone" style="display:none"></div>
     <div id="viewComments" style="display:none"></div>
+        <div id="viewAnalytics" style="display:none"></div>
+
     <div id="viewRuns" style="display:none"></div>
   </main>
 
@@ -266,17 +270,21 @@
 
     function switchTab(tab) {
       currentTab = tab;
-      ["pending", "done", "comments", "runs"].forEach(t => {
+      ["pending", "done", "comments", "analytics", "runs"].forEach(t => {
         document.getElementById(`tab${t[0].toUpperCase() + t.slice(1)}`).classList.toggle("active", t === tab);
         document.getElementById(`view${t[0].toUpperCase() + t.slice(1)}`).style.display = t === tab ? "block" : "none";
       });
       if (tab === "comments" && driveToken) loadComments();
+            if (tab === "analytics" && driveToken) loadAnalytics360();
+
       if (tab === "runs" && getCfg().token) loadRuns();
     }
 
     function refreshCurrentTab() {
       if (currentTab === "runs") loadRuns();
       else if (currentTab === "comments") { if (driveToken) loadComments(); else showMsg("กรุณากดปุ่ม '🔐 เข้าสู่ระบบ Google' ด้านบนก่อนครับ", false); }
+              else if (currentTab === "analytics") { if (driveToken) loadAnalytics360(); else showMsg("กรุณาเข้าสู่ระบบ Google ก่อนครับ", false); }
+
       else if (driveToken) loadDriveQueue();
       else showMsg("กรุณากดปุ่ม '🔐 เข้าสู่ระบบ Google' ด้านบนก่อนครับ", false);
     }
@@ -820,6 +828,116 @@
           body: JSON.stringify({ ref: "main", inputs: { platform, comment_id: commentId, reply_text: txt, page_id: pageId || "" } })
         });
         showMsg("✅ ส่งคำสั่งตอบกลับคอมเมนต์แล้ว! (รอ ~20 วิ แล้วกดรีเฟรชครับ)", true);
+      } catch (e) {
+        showMsg("❌ " + e.message, false);
+      }
+    }
+
+    let report360 = null;
+    let filter360 = "all";
+
+    async function loadAnalytics360() {
+      const box = document.getElementById("viewAnalytics");
+      box.innerHTML = '<div class="empty-box">⏳ กำลังโหลดรายงานวิเคราะห์เพจ 360° จาก Google Drive...</div>';
+      try {
+        const q = encodeURIComponent(`'${DRIVE_ROOT}' in parents and name='phaenthi_pages_360.json' and trashed=false`);
+        const res = await (await driveFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id)&pageSize=5`)).json();
+        const files = res.files || [];
+        if (!files.length) {
+          box.innerHTML = `<div class="run-card"><div><strong>📊 ยังไม่มีรายงานวิเคราะห์ 360°</strong><div class="muted">กดปุ่มด้านขวาเพื่อสแกนทุกเพจจากข้อมูลจริงตอนนี้เลยครับ</div></div><button class="btn btn-primary btn-sm" onclick="sync360Now()">🔄 วิเคราะห์ 360° ทันที</button></div>`;
+          return;
+        }
+        report360 = await (await driveFetch(`https://www.googleapis.com/drive/v3/files/${files[0].id}?alt=media`)).json();
+        render360();
+      } catch (e) {
+        box.innerHTML = `<div class="empty-box">❌ ${escHtml(e.message)}</div>`;
+      }
+    }
+
+    function set360Filter(f) { filter360 = f; render360(); }
+
+    function render360() {
+      const box = document.getElementById("viewAnalytics");
+      if (!report360) return;
+      const s = report360.summary || {};
+      const allPages = report360.pages || [];
+      const pages = allPages.filter(p => {
+        if (filter360 === "good") return p.audit.score >= 70;
+        if (filter360 === "fix") return p.audit.score < 70 && p.total_videos > 0;
+        if (filter360 === "dormant") return p.total_videos === 0 || (p.days_since_last_post !== null && p.days_since_last_post > 14);
+        return true;
+      });
+
+      const header = `
+        <div class="run-card" style="margin-bottom:14px;flex-wrap:wrap">
+          <div>
+            <strong>📊 วิเคราะห์เพจ 360° ครบทุกช่อง (${s.total_pages || 0} ช่อง/เพจ)</strong>
+            <div class="muted">อัปเดตล่าสุด: ${report360.updated_at ? new Date(report360.updated_at).toLocaleString("th-TH") : "-"} · คะแนนเฉลี่ย: ${s.avg_score || 0}/100 · ผู้ติดตามรวม: ${(s.total_followers || 0).toLocaleString()} · เพจเงียบ (>14 วัน): ${s.dormant_pages || 0}</div>
+          </div>
+          <button class="btn btn-primary btn-sm" onclick="sync360Now()">🔄 สแกนวิเคราะห์ 360° ใหม่</button>
+        </div>
+        <div class="tabs-bar" style="margin-bottom:14px">
+          <div class="tabs">
+            <button class="tab-btn ${filter360 === "all" ? "active" : ""}" onclick="set360Filter('all')">ทั้งหมด (${allPages.length})</button>
+            <button class="tab-btn ${filter360 === "good" ? "active" : ""}" onclick="set360Filter('good')">🏆 แข็งแรง ≥70</button>
+            <button class="tab-btn ${filter360 === "fix" ? "active" : ""}" onclick="set360Filter('fix')">⚠️ ต้องปรับปรุง</button>
+            <button class="tab-btn ${filter360 === "dormant" ? "active" : ""}" onclick="set360Filter('dormant')">😴 เพจเงียบ/0 คลิป</button>
+          </div>
+        </div>
+      `;
+
+      const cards = pages.map(p => {
+        const a = p.audit || { score: 0, grade: "D", pillars: {}, strengths: [], weaknesses: [], fixes: [] };
+        const scoreColor = a.score >= 70 ? "#4ade80" : (a.score >= 45 ? "#f4c150" : "#f87171");
+        const lastTxt = p.days_since_last_post === null ? "ยังไม่มีคลิป" : `${p.days_since_last_post} วันที่แล้ว`;
+        return `
+          <div class="ep-card" style="padding:16px">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px">
+              <div style="display:flex;align-items:center;gap:10px">
+                ${p.picture ? `<img src="${escHtml(p.picture)}" style="width:42px;height:42px;border-radius:50%;object-fit:cover;border:1px solid var(--border)" />` : '<div style="width:42px;height:42px;border-radius:50%;background:var(--surface2);display:grid;place-items:center">📄</div>'}
+                <div>
+                  <div style="font-weight:700;font-size:0.98rem">${p.platform === "youtube" ? "▶️" : "📘"} ${escHtml(p.name)}</div>
+                  <div class="muted">${escHtml(p.category)} · อัปเดตล่าสุด: ${lastTxt}</div>
+                </div>
+              </div>
+              <div style="text-align:right">
+                <div style="font-size:1.35rem;font-weight:800;color:${scoreColor}">${a.score}/100</div>
+                <span class="pbadge" style="background:rgba(255,255,255,0.1);color:${scoreColor}">เกรด ${a.grade}</span>
+              </div>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;background:var(--bg);padding:8px 10px;border-radius:10px;margin-bottom:12px;text-align:center;font-size:0.78rem">
+              <div><div class="muted">ผู้ติดตาม</div><strong>${(p.followers || 0).toLocaleString()}</strong></div>
+              <div><div class="muted">วิดีโอ</div><strong>${p.total_videos || 0}</strong></div>
+              <div><div class="muted">${p.platform === "youtube" ? "วิวรวม" : "ไลก์ล่าสุด"}</div><strong>${(p.platform === "youtube" ? p.total_views : p.recent_likes || 0).toLocaleString()}</strong></div>
+              <div><div class="muted">คอมเมนต์</div><strong>${p.recent_comments || 0}</strong></div>
+            </div>
+            <div style="font-size:0.84rem;display:grid;gap:8px">
+              <div style="background:rgba(34,197,94,0.08);border-left:3px solid #22c55e;padding:8px 10px;border-radius:6px">
+                <strong style="color:#4ade80">💚 จุดแข็ง:</strong>
+                <ul style="margin:4px 0 0 16px;padding:0">${a.strengths.map(x => `<li>${escHtml(x)}</li>`).join("")}</ul>
+              </div>
+              <div style="background:rgba(245,158,11,0.08);border-left:3px solid #f59e0b;padding:8px 10px;border-radius:6px">
+                <strong style="color:#fbbf24">🟠 จุดอ่อน:</strong>
+                <ul style="margin:4px 0 0 16px;padding:0">${a.weaknesses.map(x => `<li>${escHtml(x)}</li>`).join("")}</ul>
+              </div>
+              <div style="background:rgba(59,130,246,0.08);border-left:3px solid #3b82f6;padding:8px 10px;border-radius:6px">
+                <strong style="color:#60a5fa">🎯 จุดที่ต้องแก้ไข:</strong>
+                <ul style="margin:4px 0 0 16px;padding:0">${a.fixes.map(x => `<li>${escHtml(x)}</li>`).join("")}</ul>
+              </div>
+            </div>
+            <div style="margin-top:10px;text-align:right">
+              <a class="btn btn-secondary btn-sm" href="${escHtml(p.url)}" target="_blank">เปิดเพจ ↗</a>
+            </div>
+          </div>`;
+      }).join("");
+
+      box.innerHTML = header + (cards ? `<div class="ep-grid">${cards}</div>` : '<div class="empty-box">ไม่พบเพจในหมวดที่เลือก</div>');
+    }
+
+    async function sync360Now() {
+      try {
+        await ghFetch(`/actions/workflows/analytics_360.yml/dispatches`, { method: "POST", body: JSON.stringify({ ref: "main" }) });
+        showMsg("✅ สั่งสแกนวิเคราะห์เพจ 360° ใหม่แล้ว! (รอ ~25 วิ แล้วกดรีเฟรชครับ)", true);
       } catch (e) {
         showMsg("❌ " + e.message, false);
       }
