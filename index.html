@@ -695,6 +695,15 @@
       }
     }
 
+    let commentData = { pages: [], pending: [], auto_replied: [], ignored: [] };
+    let commentPlatform = "youtube";
+    let commentStatus = "pending";
+    let selectedFbPage = "all";
+
+    function escHtml(s) {
+      return String(s || "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+    }
+
     async function loadComments() {
       const box = document.getElementById("viewComments");
       box.innerHTML = '<div class="empty-box">⏳ กำลังโหลดคิวคอมเมนต์จาก Google Drive...</div>';
@@ -702,24 +711,118 @@
         const q = encodeURIComponent(`'${DRIVE_ROOT}' in parents and name='phaenthi_comments_queue.json' and trashed=false`);
         const res = await (await driveFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)&pageSize=5`)).json();
         const files = res.files || [];
-        const syncHeader = `<div class="run-card" style="margin-bottom:14px"><div><strong>🤖 ตรวจจับ &amp; ตอบคำชมอัตโนมัติ (ทุก 4 ชม.)</strong><div class="muted">ใช้ Gemini AI (หลัก) / NVIDIA AI (สำรอง) · คำถามและทักท้วงจะรอให้คุณอนุมัติด้านล่าง</div></div><button class="btn btn-primary btn-sm" onclick="syncCommentsNow()">🔄 สแกนคอมเมนต์ใหม่ทันที</button></div>`;
-        if (!files.length) { box.innerHTML = syncHeader + '<div class="empty-box">ยังไม่มีไฟล์คิวคอมเมนต์ — กด "🔄 สแกนคอมเมนต์ใหม่ทันที"</div>'; return; }
-        const data = await (await driveFetch(`https://www.googleapis.com/drive/v3/files/${files[0].id}?alt=media`)).json();
-        const pending = data.pending || [], replied = data.auto_replied || [];
-        document.getElementById("cntComments").textContent = pending.length;
-        const catBadge = (c) => ({question:'<span class="pbadge pb-wait">❓ คำถาม</span>',correction:'<span class="pbadge pb-miss">⚠️ ทักท้วง</span>',praise:'<span class="pbadge pb-ok">👏 คำชม</span>',bait:'<span class="pbadge pb-miss">🚫 ข้าม</span>'}[c] || c);
-        const pendingHtml = pending.length ? pending.map((c,i) => `<div class="ep-card" style="padding:14px;margin-bottom:12px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px"><div><strong>${c.author}</strong> · <span class="muted">${c.platform==="youtube"?"▶️ YouTube":"📘 Facebook"} · ${c.video_title}</span></div>${catBadge(c.category)}</div><div style="background:var(--bg);padding:10px 12px;border-radius:10px;margin-bottom:10px;font-size:0.9rem">"${c.text}"</div><label>ร่างคำตอบ (แก้ไขได้ · AI: ${c.engine||"rule"})</label><textarea id="reply-txt-${i}" rows="2" style="margin-bottom:8px">${c.draft_reply||""}</textarea><button class="btn btn-green btn-sm" onclick="sendReply('${c.platform}','${c.comment_id}',${i})">📤 ส่งคำตอบจริง</button></div>`).join("") : '<div class="empty-box" style="margin-bottom:14px">🎉 ไม่มีคอมเมนต์รอตรวจอนุมัติ!</div>';
-        const repliedHtml = replied.slice(-10).reverse().map(c => `<div class="run-card"><div style="flex:1"><div><strong>${c.author}</strong> ${catBadge(c.category)} <span class="muted">· ${c.platform} (${c.engine})</span></div><div class="muted">"${c.text}"</div><div style="font-size:0.84rem;color:#86efac;margin-top:4px">↳ ตอบแล้ว: ${c.draft_reply}</div></div></div>`).join("");
-        box.innerHTML = syncHeader + `<h3 style="margin:6px 0 10px;font-size:0.95rem">⏳ รออนุมัติคำตอบ (${pending.length})</h3>` + pendingHtml + (repliedHtml ? `<h3 style="margin:18px 0 10px;font-size:0.95rem">✅ ตอบแล้วล่าสุด (${replied.length})</h3>` + repliedHtml : "");
-      } catch (e) { box.innerHTML = `<div class="empty-box">❌ ${e.message}</div>`; }
+        if (!files.length) {
+          commentData = { pages: [], pending: [], auto_replied: [], ignored: [] };
+          renderCommentsView();
+          return;
+        }
+        commentData = await (await driveFetch(`https://www.googleapis.com/drive/v3/files/${files[0].id}?alt=media`)).json();
+        renderCommentsView();
+      } catch (e) {
+        box.innerHTML = `<div class="empty-box">❌ ${escHtml(e.message)}</div>`;
+      }
     }
+
+    function setCommentFilter(platform, status, fbPage) {
+      if (platform) commentPlatform = platform;
+      if (status) commentStatus = status;
+      if (fbPage !== undefined) selectedFbPage = fbPage;
+      renderCommentsView();
+    }
+
+    function renderCommentsView() {
+      const box = document.getElementById("viewComments");
+      const allPending = commentData.pending || [];
+      const allReplied = commentData.auto_replied || [];
+      const pages = commentData.pages || [];
+      document.getElementById("cntComments").textContent = allPending.length;
+
+      const ytPendingCnt = allPending.filter(c => c.platform === "youtube").length;
+      const fbPendingCnt = allPending.filter(c => c.platform === "facebook").length;
+      const byPlatform = (arr) => arr.filter(c => c.platform === commentPlatform && (commentPlatform !== "facebook" || selectedFbPage === "all" || c.page_id === selectedFbPage));
+      const curPending = byPlatform(allPending);
+      const curReplied = byPlatform(allReplied);
+
+      const catBadge = (c) => ({
+        question: '<span class="pbadge pb-wait">❓ คำถาม</span>',
+        correction: '<span class="pbadge pb-miss">⚠️ ทักท้วง</span>',
+        praise: '<span class="pbadge pb-ok">👏 คำชม</span>',
+        bait: '<span class="pbadge pb-miss">🚫 ข้าม</span>'
+      }[c] || "");
+
+      const pageSelect = commentPlatform === "facebook" ? `
+        <select onchange="setCommentFilter(null, null, this.value)" style="padding:7px 10px;border-radius:9px;background:var(--bg);color:var(--text);border:1px solid var(--border);font-size:0.84rem">
+          <option value="all" ${selectedFbPage === "all" ? "selected" : ""}>📘 ทุกเพจ (${pages.length || "ทั้งหมด"})</option>
+          ${pages.map(p => `<option value="${escHtml(p.id)}" ${selectedFbPage === p.id ? "selected" : ""}>${escHtml(p.name)}</option>`).join("")}
+        </select>` : "";
+
+      const headerHtml = `
+        <div class="run-card" style="margin-bottom:14px;flex-wrap:wrap">
+          <div>
+            <strong>🤖 ระบบคอมเมนต์ YouTube &amp; Facebook (ทุกเพจ)</strong>
+            <div class="muted">สแกนทุก 4 ชม. · ตอบคำชมอัตโนมัติ · คำถาม/ทักท้วงรอคุณอนุมัติ (Meta API รองรับทุกเพจ ไม่รองรับโปรไฟล์ส่วนตัว)</div>
+          </div>
+          <button class="btn btn-primary btn-sm" onclick="syncCommentsNow()">🔄 สแกนคอมเมนต์ใหม่ทันที</button>
+        </div>
+        <div class="tabs-bar" style="margin-bottom:12px">
+          <div class="tabs">
+            <button class="tab-btn ${commentPlatform === "youtube" ? "active" : ""}" onclick="setCommentFilter('youtube', null)">▶️ YouTube <span class="tab-count">${ytPendingCnt}</span></button>
+            <button class="tab-btn ${commentPlatform === "facebook" ? "active" : ""}" onclick="setCommentFilter('facebook', null)">📘 Facebook ทุกเพจ <span class="tab-count">${fbPendingCnt}</span></button>
+          </div>
+          ${pageSelect}
+          <div class="tabs">
+            <button class="tab-btn ${commentStatus === "pending" ? "active" : ""}" onclick="setCommentFilter(null, 'pending')">⏳ รอให้อนุมัติ <span class="tab-count">${curPending.length}</span></button>
+            <button class="tab-btn ${commentStatus === "replied" ? "active" : ""}" onclick="setCommentFilter(null, 'replied')">✅ ตอบกลับแล้ว <span class="tab-count">${curReplied.length}</span></button>
+          </div>
+        </div>`;
+
+      let listHtml = "";
+      if (commentStatus === "pending") {
+        listHtml = curPending.length ? curPending.map((c, i) => `
+          <div class="ep-card" style="padding:14px;margin-bottom:12px">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
+              <div><strong>${escHtml(c.author)}</strong> · <span class="muted">${escHtml(c.page_name || c.platform)} · ${escHtml(c.video_title)}</span></div>
+              ${catBadge(c.category)}
+            </div>
+            <div style="background:var(--bg);padding:10px 12px;border-radius:10px;margin-bottom:10px;font-size:0.9rem">"${escHtml(c.text)}"</div>
+            <label>ร่างคำตอบ (แก้ไขได้ก่อนส่ง · AI: ${escHtml(c.engine || "rule")})</label>
+            <textarea id="reply-txt-${i}" rows="2" style="margin-bottom:8px">${escHtml(c.draft_reply || "")}</textarea>
+            <button class="btn btn-green btn-sm" onclick="sendReply('${escHtml(c.platform)}','${escHtml(c.comment_id)}','${escHtml(c.page_id || "")}',${i})">📤 อนุมัติและส่งคำตอบ</button>
+          </div>`).join("") : '<div class="empty-box">🎉 ไม่มีคอมเมนต์รอให้อนุมัติในหมวดนี้!</div>';
+      } else {
+        listHtml = curReplied.length ? curReplied.slice().reverse().map(c => `
+          <div class="run-card">
+            <div style="flex:1">
+              <div><strong>${escHtml(c.author)}</strong> ${catBadge(c.category)} <span class="muted">· ${escHtml(c.page_name || c.platform)} (${escHtml(c.engine || "-")})</span></div>
+              <div class="muted" style="margin-top:2px">"${escHtml(c.text)}"</div>
+              <div style="font-size:0.86rem;color:#86efac;margin-top:5px">↳ ตอบแล้ว: ${escHtml(c.draft_reply)}</div>
+            </div>
+          </div>`).join("") : '<div class="empty-box">ยังไม่มีประวัติคอมเมนต์ที่ตอบกลับแล้วในหมวดนี้</div>';
+      }
+      box.innerHTML = headerHtml + listHtml;
+    }
+
     async function syncCommentsNow() {
-      try { await ghFetch(`/actions/workflows/comments.yml/dispatches`, { method:"POST", body:JSON.stringify({ref:"main"}) }); showMsg("✅ สั่งสแกนคอมเมนต์ใหม่ & ตอบคำชมอัตโนมัติแล้ว! (รอ ~30 วิ แล้วกดรีเฟรชครับ)", true); } catch (e) { showMsg("❌ " + e.message, false); }
+      try {
+        await ghFetch(`/actions/workflows/comments.yml/dispatches`, { method: "POST", body: JSON.stringify({ ref: "main" }) });
+        showMsg("✅ สั่งสแกนคอมเมนต์ใหม่ & ตอบคำชมอัตโนมัติแล้ว! (รอ ~30 วิ แล้วกดรีเฟรชครับ)", true);
+      } catch (e) {
+        showMsg("❌ " + e.message, false);
+      }
     }
-    async function sendReply(platform, commentId, idx) {
+
+    async function sendReply(platform, commentId, pageId, idx) {
       const txt = document.getElementById(`reply-txt-${idx}`).value.trim();
       if (!txt) { showMsg("กรุณากรอกข้อความตอบกลับก่อนครับ", false); return; }
-      try { await ghFetch(`/actions/workflows/reply_comment.yml/dispatches`, { method:"POST", body:JSON.stringify({ref:"main", inputs:{platform, comment_id:commentId, reply_text:txt}}) }); showMsg("✅ ส่งคำสั่งตอบกลับคอมเมนต์แล้ว! (รอ ~20 วิ แล้วกดรีเฟรชครับ)", true); } catch (e) { showMsg("❌ " + e.message, false); }
+      try {
+        await ghFetch(`/actions/workflows/reply_comment.yml/dispatches`, {
+          method: "POST",
+          body: JSON.stringify({ ref: "main", inputs: { platform, comment_id: commentId, reply_text: txt, page_id: pageId || "" } })
+        });
+        showMsg("✅ ส่งคำสั่งตอบกลับคอมเมนต์แล้ว! (รอ ~20 วิ แล้วกดรีเฟรชครับ)", true);
+      } catch (e) {
+        showMsg("❌ " + e.message, false);
+      }
     }
 
     init();
